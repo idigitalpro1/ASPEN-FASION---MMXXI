@@ -75,18 +75,29 @@ export function Podcast() {
       setIsGeneratingAudio(true);
 
       // 2. Generate Audio
-      const audioResponse = await ai.models.generateContent({
-        model: "gemini-2.5-flash-preview-tts",
-        contents: [{ parts: [{ text: generatedScript }] }],
-        config: {
-          responseModalities: [Modality.AUDIO],
-          speechConfig: {
-            voiceConfig: {
-              prebuiltVoiceConfig: { voiceName: 'Zephyr' },
+      let audioResponse: any = null;
+      const ttsModels = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts', 'gemini-2.5-flash-preview-tts'];
+      for (const ttsModel of ttsModels) {
+        try {
+          audioResponse = await ai.models.generateContent({
+            model: ttsModel,
+            contents: [{ parts: [{ text: generatedScript }] }],
+            config: {
+              responseModalities: [Modality.AUDIO],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName: 'Zephyr' },
+                },
+              },
             },
-          },
-        },
-      });
+          });
+          if (audioResponse?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data) {
+            break;
+          }
+        } catch (ttsErr) {
+          console.warn(`TTS attempt with ${ttsModel} failed, trying next:`, ttsErr);
+        }
+      }
 
       const base64Audio = audioResponse.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
       if (base64Audio) {
